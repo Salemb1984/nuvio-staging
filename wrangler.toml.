@@ -1,0 +1,18 @@
+name = "nuvio-metadata-staging"
+main = "worker.mjs"
+compatibility_date = "2026-12-03"
+workers_dev = true
+
+[vars]
+ENABLE_INTERNAL_CRON = "false"
+ALLOW_QUERY_STATUS_KEY = "false"
+
+[[durable_objects.bindings]]
+name = "METADATA_SEASONS"
+class_name = "MetadataSeasonStore"
+
+[[migrations]]
+tag = "metadata-season-v1"
+new_sqlite_classes = ["MetadataSeasonStore"]
+
+# Add a NEW staging-only EARLY_KV binding before deployment.
