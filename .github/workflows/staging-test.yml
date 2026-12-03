@@ -1,0 +1,53 @@
+name: Nuvio Staging Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Verify Cloudflare and TMDB
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KV_ID: ${{ secrets.STAGING_KV_NAMESPACE_ID }}
+          TMDB_KEY: ${{ secrets.TMDB_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Checking Cloudflare token..."
+          curl -fsS \
+            -H "Authorization: Bearer $CF_TOKEN" \
+            "https://api.cloudflare.com/client/v4/user/tokens/verify" \
+            | jq -e '.success == true and .result.status == "active"' >/dev/null
+          echo "PASS: Cloudflare token"
+
+          echo "Checking staging KV..."
+          curl -fsS \
+            -H "Authorization: Bearer $CF_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/storage/kv/namespaces/$KV_ID" \
+            | jq -e '.success == true and .result.title == "NUVIO_STAGING_KV"' >/dev/null
+          echo "PASS: Staging KV"
+
+          echo "Checking Workers access..."
+          curl -fsS \
+            -H "Authorization: Bearer $CF_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/scripts" \
+            | jq -e '.success == true' >/dev/null
+          echo "PASS: Workers read access"
+
+          echo "Checking TMDB..."
+          curl -fsS -G \
+            --data-urlencode "api_key=$TMDB_KEY" \
+            "https://api.themoviedb.org/3/configuration" \
+            | jq -e '.images != null' >/dev/null
+          echo "PASS: TMDB"
+
+          echo "ALL CONNECTION CHECKS PASSED"
