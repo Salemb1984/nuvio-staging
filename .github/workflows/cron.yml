@@ -1,0 +1,44 @@
+name: Nuvio Staging
+
+on:
+  schedule:
+    - cron: "0,30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nuvio-scanner
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
+      - name: Validate JavaScript syntax
+        run: |
+          node --version
+          node --check scanner.mjs
+
+      - name: Run Scanner
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          TORBOX_API_KEY: ${{ secrets.TORBOX_API_KEY }}
+          ANIMESUB_KEY: ${{ secrets.ANIMESUB_KEY }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: node scanner.mjs
