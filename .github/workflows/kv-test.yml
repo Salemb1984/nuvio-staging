@@ -1,0 +1,58 @@
+name: Cloudflare KV Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+
+    steps:
+      - name: Test Cloudflare connection
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for var in CF_ACCOUNT_ID CF_KV_NAMESPACE_ID CF_API_TOKEN; do
+            if [ -z "${!var}" ]; then
+              echo "Missing secret: $var"
+              exit 1
+            fi
+          done
+
+          BASE="https://api.cloudflare.com/client/v4"
+          URL="$BASE/accounts/$CF_ACCOUNT_ID/storage/kv/namespaces/$CF_KV_NAMESPACE_ID"
+
+          echo "Checking KV namespace..."
+
+          HTTP=$(curl -sS --max-time 20 \
+            -o response.json \
+            -w "%{http_code}" \
+            -H "Authorization: Bearer $CF_API_TOKEN" \
+            "$URL")
+
+          echo "HTTP status: $HTTP"
+
+          if [ "$HTTP" != "200" ]; then
+            jq '{success, errors: [.errors[]? | {code}]}' response.json
+            exit 1
+          fi
+
+          jq -e '.success == true' response.json > /dev/null
+
+          if jq -e '.result.title == "NUVIO_EARLY_KV"' response.json > /dev/null; then
+            echo "PASS: Correct KV namespace"
+          else
+            echo "FAIL: Unexpected KV namespace"
+            exit 1
+          fi
+
+          echo "PASS: Cloudflare connection"
